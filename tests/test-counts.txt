@@ -5,7 +5,7 @@ test_dg_forward 17
 test_dg_selfcond 9
 test_diffusion 61
 test_diffusion_gemma 41
-test_entropy_bound 40
+test_entropy_bound 44
 test_gemma4_tiny 40
 test_gguf 9
 test_gguf_malformed 60

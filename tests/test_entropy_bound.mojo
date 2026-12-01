@@ -6,10 +6,11 @@ yet (#277), so a scripted model hands the sampler logits rows chosen so that eve
 entropy, argmax and accepted set is known in advance.
 """
 
-from std.math import ceil, exp, log
+from std.math import ceil, exp, log, nan
 from std.testing import assert_equal, assert_true, assert_raises, TestSuite
 
 from mojo_dllm.diffusion.sampler import (
+    EB_CHUNK,
     GenConfig,
     GenResult,
     NoObserver,
@@ -370,17 +371,94 @@ def test_row_temperature_scales_the_logits() raises:
         assert_equal(r.argmax, 1)
 
 
+def test_row_ignores_negative_infinity_after_finite_logits() raises:
+    var buf = Floats(5)
+    buf[0] = 0.0
+    buf[1] = 0.5
+    buf[2] = 1.0
+    buf[3] = -Float32.MAX * 2
+    buf[4] = 2.0
+    var z = exp(-2.0) + exp(-1.5) + exp(-1.0) + 1.0
+    var a = exp(-2.0) * -2.0 + exp(-1.5) * -1.5 + exp(-1.0) * -1.0
+    var expected_entropy = log(z) - a / z
+    var r = eb_row(buf.ptr(), 5, 1.0, 0.75)
+    assert_equal(r.argmax, 4)
+    assert_true(abs(r.entropy - expected_entropy) < 1e-12, String(r.entropy))
+    assert_equal(r.sampled, 4)
+
+
+def test_row_ignores_negative_infinity_at_chunk_start() raises:
+    var vocab = EB_CHUNK + 2
+    var buf = Floats(vocab)
+    for i in range(vocab):
+        buf[i] = 0.0
+    buf[EB_CHUNK] = -Float32.MAX * 2
+    var r = eb_row(buf.ptr(), vocab, 1.0, 0.9999)
+    assert_equal(r.argmax, 0)
+    assert_true(
+        abs(r.entropy - log(Float64(EB_CHUNK + 1))) < 1e-12,
+        String(r.entropy),
+    )
+    assert_equal(r.sampled, EB_CHUNK + 1)
+
+
+def test_row_skips_an_all_negative_infinity_chunk() raises:
+    var vocab = EB_CHUNK + 1
+    var buf = Floats(vocab)
+    for i in range(EB_CHUNK):
+        buf[i] = -Float32.MAX * 2
+    buf[EB_CHUNK] = 0.0
+    var r = eb_row(buf.ptr(), vocab, 1.0, 0.0)
+    assert_equal(r.argmax, EB_CHUNK)
+    assert_equal(r.entropy, 0.0)
+    assert_equal(r.sampled, EB_CHUNK)
+
+
+def test_row_sampling_fallback_keeps_last_finite_logit() raises:
+    var vocab = EB_CHUNK
+    var buf = Floats(vocab)
+    for i in range(vocab - 2):
+        buf[i] = -3.0
+    buf[vocab - 2] = 0.0
+    buf[vocab - 1] = -Float32.MAX * 2
+    var r = eb_row(buf.ptr(), vocab, 1.0, 0.9999999999999999)
+    assert_equal(r.argmax, vocab - 2)
+    assert_equal(r.sampled, vocab - 2)
+
+    # The rounded sum of the chunk weights is short, and the final chunk is
+    # empty. Exercise the selection fallback with the upper-edge draw.
+    vocab = EB_CHUNK * 35
+    var chunked = Floats(vocab)
+    for i in range(vocab):
+        chunked[i] = -Float32.MAX * 2
+    chunked[0] = -0.1
+    for c in range(1, 33):
+        chunked[c * EB_CHUNK] = -36.5
+    chunked[EB_CHUNK * 33] = 0.0
+    chunked[EB_CHUNK * 33 + 1] = 0.0
+    var chunked_row = eb_row(chunked.ptr(), vocab, 1.0, 0.9999999999999999)
+    assert_equal(chunked_row.argmax, EB_CHUNK * 33)
+    assert_equal(chunked_row.sampled, EB_CHUNK * 33 + 1)
+
+
 def test_row_with_a_non_finite_logit_is_refused_by_name() raises:
     var vocab = 6
-    var script = List[List[Float32]]()
-    var rows = _one_hot(vocab, 2)
-    rows[3] = Float32.MAX * 2  # inf: the row has no finite softmax
-    script.append(rows^)
-    var m = ScriptedModel(vocab, script^)
     var prompt: List[Int] = [1, 2]
     var none = NoObserver()
-    with assert_raises(contains="non-finite"):
-        _ = _generate_diffusion_gemma(m, prompt, _cfg(1), none)
+    for nonfinite_case in range(3):
+        var script = List[List[Float32]]()
+        var rows = _one_hot(vocab, 2)
+        if nonfinite_case == 0:
+            rows[3] = Float32.MAX * 2  # inf
+        elif nonfinite_case == 1:
+            rows[3] = nan[DType.float32]()
+        else:
+            for i in range(vocab):
+                rows[i] = -Float32.MAX * 2
+        script.append(rows^)
+        var m = ScriptedModel(vocab, script^)
+        with assert_raises(contains="non-finite"):
+            _ = _generate_diffusion_gemma(m, prompt, _cfg(1), none)
 
 
 # ---------------------------------------------------------------------------

@@ -871,7 +871,8 @@ def eb_row(row: F32Ptr, vocab: Int, temperature: Float64, u: Float64) -> EbRow:
     u * Z from the chunk sums and rescans only that chunk (at most
     `EB_CHUNK` values) for the first index whose running sum reaches the
     target, as the reference does over the whole row. Sums are in f64.
-    A row with a non-finite value gives a non-finite entropy.
+    Negative-infinity logits have zero mass. A row with no finite logit, a NaN,
+    or positive infinity gives a non-finite entropy.
     """
     var inv = 1.0 / temperature
     var n_chunks = (vocab + EB_CHUNK - 1) // EB_CHUNK
@@ -879,26 +880,34 @@ def eb_row(row: F32Ptr, vocab: Int, temperature: Float64, u: Float64) -> EbRow:
     var cz = List[Float64](length=n_chunks, fill=0.0)
     var best = 0
     var best_raw = row.unsafe_load(0)
+    var last_nonempty_chunk = 0
     var gm = Float64(0)
     var gz = Float64(0)
     var ga = Float64(0)
+    var invalid = False
     for c in range(n_chunks):
         var lo = c * EB_CHUNK
         var hi = min(lo + EB_CHUNK, vocab)
-        var first = row.unsafe_load(lo)
-        if first > best_raw:
-            best_raw = first
-            best = lo
-        var m = Float64(first) * inv
-        var z = Float64(1)
+        var m = Float64(0)
+        var z = Float64(0)
         var a = Float64(0)
-        for v in range(lo + 1, hi):
+        var have_value = False
+        for v in range(lo, hi):
             var raw = row.unsafe_load(v)
             if raw > best_raw:
                 best_raw = raw
                 best = v
             var x = Float64(raw) * inv
-            if x > m:
+            if not isfinite(x):
+                if x < 0.0:
+                    continue
+                invalid = True
+                continue
+            if not have_value:
+                m = x
+                z = 1.0
+                have_value = True
+            elif x > m:
                 var d = m - x
                 var k = exp(d)
                 a = k * (a + d * z)
@@ -908,9 +917,14 @@ def eb_row(row: F32Ptr, vocab: Int, temperature: Float64, u: Float64) -> EbRow:
                 var e = exp(x - m)
                 z += e
                 a += e * (x - m)
+        if not have_value:
+            cm[c] = 0.0
+            cz[c] = 0.0
+            continue
+        last_nonempty_chunk = c
         cm[c] = m
         cz[c] = z
-        if c == 0:
+        if gz == 0.0:
             gm = m
             gz = z
             ga = a
@@ -921,23 +935,28 @@ def eb_row(row: F32Ptr, vocab: Int, temperature: Float64, u: Float64) -> EbRow:
             ga = kg * (ga + (gm - nm) * gz) + kc * (a + (m - nm) * z)
             gz = kg * gz + kc * z
             gm = nm
-    var entropy = log(gz) - ga / gz
+    var entropy = nan[DType.float64]() if invalid else log(gz) - ga / gz
     var target = u * gz
     var cum = Float64(0)
-    var chunk = n_chunks - 1
+    var chunk = last_nonempty_chunk
     for c in range(n_chunks):
+        if cz[c] == 0.0:
+            continue
         var w = cz[c] * exp(cm[c] - gm)
-        if cum + w >= target:
+        if c == last_nonempty_chunk or cum + w >= target:
             chunk = c
             break
         cum += w
     var lo = chunk * EB_CHUNK
     var hi = min(lo + EB_CHUNK, vocab)
-    var sampled = hi - 1
+    var sampled = lo
     for v in range(lo, hi):
-        cum += exp(Float64(row.unsafe_load(v)) * inv - gm)
+        var x = Float64(row.unsafe_load(v)) * inv - gm
+        if not isfinite(x):
+            continue
+        sampled = v
+        cum += exp(x)
         if cum >= target:
-            sampled = v
             break
     return EbRow(best, entropy, sampled)
 

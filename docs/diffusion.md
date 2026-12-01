@@ -77,3 +77,7 @@ the whole vocabulary and every step re-scores all of them:
 The six numbers are `--eb-steps`, `--eb-t-min`, `--eb-t-max`, `--eb-bound`,
 `--eb-stability` and `--eb-confidence` (see [Command line](cli.md)). A run
 takes as many forward passes as steps, so the sampler decides the cost.
+
+In a DiffusionGemma logits row, `-inf` has zero softmax probability, so
+`eb_row` excludes it from entropy and sampling. A row with no finite logits,
+or one containing `NaN` or `+inf`, still has non-finite entropy and is refused.
