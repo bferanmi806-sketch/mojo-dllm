@@ -83,7 +83,7 @@ check_build_id() {
     bash scripts/check_build_id.sh
 }
 shell_lint() {
-    need shellcheck && shellcheck --severity=warning scripts/*.sh .githooks/*
+    need shellcheck && shellcheck --severity=warning scripts/*.sh scripts/ec2/*.sh .githooks/*
 }
 yaml_lint() {
     need uv && uv run --frozen --only-group lint yamllint --strict .github
@@ -102,6 +102,10 @@ claims() {
     need uv && uv run --no-project python scripts/bench_table.py --check &&
         uv run --no-project python bench/eval_gsm8k.py --self-test &&
         timeout 300 uv run --frozen --only-group fixtures python scripts/check_weights.py --self-test
+}
+ec2_selftest() {
+    # A stub `aws`: no account, no network. The fixtures group gives its contract check numpy.
+    need uv && uv run --frozen --only-group fixtures bash scripts/ec2/selftest.sh
 }
 fixtures_match() {
     # Regenerates every fixture a script makes into a scratch directory and compares the bytes.
@@ -139,6 +143,7 @@ if [ "$mode" = full ]; then
     step "launcher tests" launcher_tests
     step "launcher script lock is current" script_lock
     step "tests that need the fixtures and lint groups" bash scripts/run_extra_group_tests.sh
+    step "EC2 scripts self-test (stub aws, no account)" ec2_selftest
     step "published numbers match their evidence (tables, GSM8K and checker self-tests)" claims
     step "fixtures match their generators" fixtures_match
     step "docs build + links" docs_build

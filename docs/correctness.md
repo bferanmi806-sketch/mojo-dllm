@@ -340,6 +340,9 @@ uv run --only-group fixtures python bench/parity.py --arch diffusion-gemma --pha
     --model models/diffusiongemma-26B-A4B-it-Q4_K_M.gguf
 ```
 
+A machine without about 64 GiB of memory can run these steps on one temporary EC2 instance:
+[Cloud parity runs](cloud-parity.md) describes `scripts/ec2/`, which terminates the instance when the result is in.
+
 The acceptance rule is `dg-fixed-input-v1`, a regression protocol for the four
 recorded prompt/canvas pairs, reference commit, GGUF identity and self-conditioning
 temperature. It derives a separate bound for each prompt and each SC state from

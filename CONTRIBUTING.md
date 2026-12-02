@@ -58,6 +58,15 @@ script needs. A missing tool shows as `FAIL`.
 - **Toolchain bumps stand alone.** Moving Mojo or max-core in `pyproject.toml`
   (and `uv.lock`) is its own commit with a green run.
 
+## Parity on other hardware
+
+The DiffusionGemma-26B parity needs about 26 GiB per pass and a 16.8 GB model, which rules out most laptops.
+[Cloud parity runs](docs/cloud-parity.md) describes `scripts/ec2/`: it runs the protocol on one temporary EC2
+instance, prints the worst-case cost before it launches, and terminates the instance when the result is in. A result
+from a CPU the calibration did not cover is welcome as a pull request that adds the file under `bench/parity/`. I
+review `bench/` myself, so expect questions about the CPU and the commit. When `compare` refuses, open an issue with
+its lines.
+
 ## Review
 
 I review a pull request at a named head, and if you push after my review I

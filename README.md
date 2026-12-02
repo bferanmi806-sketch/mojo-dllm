@@ -195,7 +195,9 @@ mojo-dllm checks itself against code it does not share:
   against llama.cpp.
 
 [Correctness](docs/correctness.md) has the measured agreement and the commands
-that reproduce it.
+that reproduce it. The DiffusionGemma-26B parity needs about 26 GiB per pass;
+[Cloud parity runs](docs/cloud-parity.md) shows how to run it on one temporary EC2
+instance that terminates itself.
 
 ## Status
 

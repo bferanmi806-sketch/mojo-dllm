@@ -36,12 +36,13 @@ machine with a GPU, the GPU tests that CI only builds:
 | tests | `scripts/run-tests.sh` | a test fails, a file runs zero tests, the total differs from `tests/test-count.txt`, or a file's count differs from `tests/test-counts.txt` |
 | launcher tests | `uv run --locked --only-group test pytest tests/python -q` | a test of the `./mojo-dllm` launcher fails |
 | script lock | `uv lock --script mojo-dllm --check` | `mojo-dllm.lock` is missing, or the `# dependencies` header of `./mojo-dllm` no longer matches it. After you change the pin, run `uv lock --script mojo-dllm` and commit the lock |
-| shellcheck, yamllint, markdownlint | `shellcheck --severity=warning scripts/*.sh .githooks/*`; `uv run --frozen --only-group lint yamllint --strict .github`; `markdownlint-cli2 "*.md" "docs/**/*.md" "assets/*.md" ".github/*.md" "#node_modules"` | any of the three reports a finding |
+| shellcheck, yamllint, markdownlint | `shellcheck --severity=warning scripts/*.sh scripts/ec2/*.sh .githooks/*`; `uv run --frozen --only-group lint yamllint --strict .github`; `markdownlint-cli2 "*.md" "docs/**/*.md" "assets/*.md" ".github/*.md" "#node_modules"` | any of the three reports a finding |
 | claims | `uv run --no-project python scripts/bench_table.py --check` | a table in the README, `docs/benchmarks.md` or `docs/correctness.md` differs from what `bench/results`, `bench/parity`, `bench/quality` and `bench/eval` render (a missing table marker, target file or quality or eval evidence passes, [#141](https://github.com/dllm-labs/mojo-dllm/issues/141); an unknown mode exits 0, [#142](https://github.com/dllm-labs/mojo-dllm/issues/142)) |
 | docs | `mdbook build` + `scripts/check_links.py` | a relative link is broken |
 | action pins | `scripts/verify-action-pins.sh` (needs an authenticated `gh`) | a pinned SHA is not the tag its comment names, or the TruffleHog `version` input is missing or is not that tag without the `v` ([#146](https://github.com/dllm-labs/mojo-dllm/issues/146)) |
 | eval self-test | `uv run --no-project python bench/eval_gsm8k.py --self-test` | answer extraction or the paired statistics break, or `gsm8k-200.jsonl` is not 200 rows with numeric answers |
 | checker self-test | `uv run --frozen --only-group fixtures python scripts/check_weights.py --self-test` | a safetensors or index guard in `check_weights.py` stops rejecting its case, or stops naming it |
+| EC2 scripts self-test | `uv run --frozen --only-group fixtures bash scripts/ec2/selftest.sh` | a check of the `scripts/ec2/` tooling fails (it runs against a stub `aws`, with no account), or the real `bench/dg_candidate.py` is missing from the tree it runs against; see [Cloud parity runs](cloud-parity.md) |
 | no GPU | `scripts/check_no_gpu.sh` | `--device gpu` without a GPU does anything but exit 1 with a message |
 | visual options | `scripts/check_visual.sh` | an invalid `--visual-interval` does not exit 1, or `--json` with `--visual` does not exit 2, with a message naming the flag before model loading |
 | fixtures | `uv run --frozen --only-group fixtures python scripts/check_fixtures.py` | `scripts/gen_fixtures.py` or `scripts/gen_moe_fixture.py` writes a file that differs from the tracked one (they run into a scratch directory), a file that is not tracked, or a tracked fixture that no generator writes and that is not a tokenizer fixture, a tokenizer golden or `golden-generation.tsv` |
@@ -198,6 +199,9 @@ References: the kernel's [Control Group v2](https://docs.kernel.org/admin-guide/
 interface, systemd's
 [resource control](https://www.freedesktop.org/software/systemd/man/latest/systemd.resource-control.html) and
 [scope units](https://www.freedesktop.org/software/systemd/man/latest/systemd.scope.html) (`OOMPolicy=`).
+
+A DiffusionGemma-26B pass needs about 26 GiB, which many development machines cannot spare. `scripts/ec2/` runs the
+parity on a temporary EC2 instance that terminates itself; see [Cloud parity runs](cloud-parity.md).
 
 ## Benchmarks
 

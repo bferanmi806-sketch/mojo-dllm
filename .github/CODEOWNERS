@@ -3,3 +3,5 @@
 /src/mojo_dllm/kernels/ @vladimirrott
 /src/mojo_dllm/diffusion/ @vladimirrott
 /bench/ @vladimirrott
+# These scripts launch instances that bill the contributor's account and run as root there.
+/scripts/ec2/ @vladimirrott
