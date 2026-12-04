@@ -209,7 +209,7 @@ def test_every_command_ci_runs_is_in_ci_local() -> None:
 
 def test_ci_local_runs_no_gate_that_ci_lacks() -> None:
     ci = gates(" ".join(ci_commands()))
-    local = gates(re.sub(r'step "[^"]*"', "step", CI_LOCAL.read_text()))      # a step label names no gate
+    local = gates(re.sub(r'step (?:[a-z0-9-]+ )?"[^"]*"', "step", CI_LOCAL.read_text()))
     extra = {g for g in local - ci if not g.startswith(LOCAL_ONLY)}
     assert extra == set()
     assert gates(" ".join(ci_commands())) - local == set()
