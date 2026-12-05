@@ -55,10 +55,30 @@ export MOJO
 RESULTS=()
 failures=0
 step() {
+    if [ "$#" -lt 3 ]; then
+        echo "ci-local: step needs an id, label, and command" >&2
+        RESULTS+=("FAIL  malformed step call")
+        failures=$((failures + 1))
+        return 1
+    fi
+    local id="$1"
+    local label="$2"
+    local valid_id=false
+    local known_id
+    for known_id in "${STEP_IDS[@]}"; do
+        if [ "$id" = "$known_id" ]; then
+            valid_id=true
+            break
+        fi
+    done
+    if [ "$valid_id" != true ]; then
+        printf "ci-local: invalid step id '%s'\n" "$id" >&2
+        RESULTS+=("FAIL  invalid step id '$id'")
+        failures=$((failures + 1))
+        return 1
+    fi
     # The stable id is consumed here; issue #115 will use it for --only.
-    shift
-    local label="$1"
-    shift
+    shift 2
     printf '\n==> %s\n' "$label"
     if "$@"; then
         RESULTS+=("PASS  $label")
