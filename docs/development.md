@@ -58,6 +58,13 @@ GPU.
 `scripts/ci-local.sh --help` shows the options. The script rejects an
 argument it does not know.
 
+`scripts/ci-local.sh --only ID[,ID...]` runs only the steps you name, for
+example `scripts/ci-local.sh --only format,build`. A partial run prints
+`partial run` in its summary header and on its last line; only the full run
+and the pre-push hook cover every gate. A selected step whose tool is
+missing still fails, and `--only gpu-tests` on a machine without an NVIDIA
+GPU exits 1.
+
 The launcher tests run `pytest -rs`, so every skip is listed in the summary,
 and `tests/python/skip_policy.py` fails the run on a skip that
 `tests/python/allowed-skips.txt` does not name (a test id and the text of the
