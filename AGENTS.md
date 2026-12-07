@@ -72,6 +72,9 @@ only.
 - `scripts/check_hygiene.sh --tracked` refuses credential patterns in tracked
   files. Keep secrets out of files, command arguments and logs.
 - Git ignores `scratch/`. Put logs and experiments there.
+- `scripts/ec2/launch.sh --go` launches an EC2 instance and bills an AWS account. Run it only when the person you
+  work for asks, name the instance id in your report, and finish with `scripts/ec2/harvest.sh` or `kill.sh`.
+  `uv run --frozen --only-group fixtures bash scripts/ec2/selftest.sh` needs no account.
 
 ## Pull requests
 

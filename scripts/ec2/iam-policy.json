@@ -1,0 +1,118 @@
+{
+  "Version": "2012-10-17",
+  "Statement": [
+    {
+      "Sid": "ReadOnlyLookups",
+      "Effect": "Allow",
+      "Action": [
+        "ec2:DescribeInstances",
+        "ec2:DescribeInstanceTypes",
+        "ec2:DescribeImages",
+        "ec2:DescribeVpcs",
+        "ec2:DescribeSubnets",
+        "ec2:DescribeSecurityGroups",
+        "ec2:DescribeVolumes"
+      ],
+      "Resource": "*",
+      "Condition": { "StringEquals": { "aws:RequestedRegion": "us-east-2" } }
+    },
+    {
+      "Sid": "ReadTheVcpuQuota",
+      "Effect": "Allow",
+      "Action": "servicequotas:GetServiceQuota",
+      "Resource": "*"
+    },
+    {
+      "Sid": "ReadThePriceList",
+      "Effect": "Allow",
+      "Action": "pricing:GetProducts",
+      "Resource": "*"
+    },
+    {
+      "Sid": "ResolveUbuntuAmiPointer",
+      "Effect": "Allow",
+      "Action": "ssm:GetParameter",
+      "Resource": "arn:aws:ssm:us-east-2::parameter/aws/service/canonical/ubuntu/server/24.04/stable/current/amd64/hvm/ebs-gp3/ami-id"
+    },
+    {
+      "Sid": "LaunchInstanceOfTheListedTypesTaggedAsTheProject",
+      "Effect": "Allow",
+      "Action": "ec2:RunInstances",
+      "Resource": "arn:aws:ec2:us-east-2:REPLACE_ACCOUNT_ID:instance/*",
+      "Condition": {
+        "StringEquals": {
+          "aws:RequestedRegion": "us-east-2",
+          "aws:RequestTag/Project": "mojo-dllm-cpu-parity"
+        },
+        "StringLike": { "ec2:InstanceType": ["m6a.4xlarge", "m6i.4xlarge", "m7a.4xlarge", "m7a.16xlarge", "m7i.4xlarge", "m7i.8xlarge", "m7i.16xlarge", "m8a.4xlarge", "m8i.4xlarge", "c7i.xlarge", "c7i.2xlarge", "c7i.4xlarge", "c7i.8xlarge", "m7i.2xlarge", "r7i.2xlarge", "r7i.4xlarge"] },
+        "ForAllValues:StringEquals": { "aws:TagKeys": ["Name", "Project", "mojo-dllm-run"] }
+      }
+    },
+    {
+      "Sid": "LaunchVolumeTaggedAsTheProject",
+      "Effect": "Allow",
+      "Action": "ec2:RunInstances",
+      "Resource": "arn:aws:ec2:us-east-2:REPLACE_ACCOUNT_ID:volume/*",
+      "Condition": {
+        "StringEquals": {
+          "aws:RequestedRegion": "us-east-2",
+          "aws:RequestTag/Project": "mojo-dllm-cpu-parity"
+        }
+      }
+    },
+    {
+      "Sid": "LaunchSupportingResources",
+      "Effect": "Allow",
+      "Action": "ec2:RunInstances",
+      "Resource": [
+        "arn:aws:ec2:us-east-2::image/*",
+        "arn:aws:ec2:us-east-2:REPLACE_ACCOUNT_ID:subnet/*",
+        "arn:aws:ec2:us-east-2:REPLACE_ACCOUNT_ID:security-group/*",
+        "arn:aws:ec2:us-east-2:REPLACE_ACCOUNT_ID:network-interface/*"
+      ],
+      "Condition": { "StringEquals": { "aws:RequestedRegion": "us-east-2" } }
+    },
+    {
+      "Sid": "TagOnCreateOnly",
+      "Effect": "Allow",
+      "Action": "ec2:CreateTags",
+      "Resource": [
+        "arn:aws:ec2:us-east-2:REPLACE_ACCOUNT_ID:instance/*",
+        "arn:aws:ec2:us-east-2:REPLACE_ACCOUNT_ID:volume/*",
+        "arn:aws:ec2:us-east-2:REPLACE_ACCOUNT_ID:security-group/*"
+      ],
+      "Condition": { "StringEquals": { "ec2:CreateAction": ["RunInstances", "CreateSecurityGroup"] } }
+    },
+    {
+      "Sid": "CreateTheNoInboundSecurityGroupInAVpc",
+      "Effect": "Allow",
+      "Action": "ec2:CreateSecurityGroup",
+      "Resource": "arn:aws:ec2:us-east-2:REPLACE_ACCOUNT_ID:vpc/*",
+      "Condition": { "StringEquals": { "aws:RequestedRegion": "us-east-2" } }
+    },
+    {
+      "Sid": "CreateTheNoInboundSecurityGroupTaggedAsTheProject",
+      "Effect": "Allow",
+      "Action": "ec2:CreateSecurityGroup",
+      "Resource": "arn:aws:ec2:us-east-2:REPLACE_ACCOUNT_ID:security-group/*",
+      "Condition": { "StringEquals": { "aws:RequestTag/Project": "mojo-dllm-cpu-parity", "aws:RequestedRegion": "us-east-2" } }
+    },
+    {
+      "Sid": "EndOnlyTheProjectsOwnInstances",
+      "Effect": "Allow",
+      "Action": ["ec2:TerminateInstances", "ec2:GetConsoleOutput"],
+      "Resource": "arn:aws:ec2:us-east-2:REPLACE_ACCOUNT_ID:instance/*",
+      "Condition": { "StringEquals": { "ec2:ResourceTag/Project": "mojo-dllm-cpu-parity" } }
+    },
+    {
+      "Sid": "CleanUpOnlyTheProjectsOwnGroupsAndVolumes",
+      "Effect": "Allow",
+      "Action": ["ec2:DeleteSecurityGroup", "ec2:DeleteVolume"],
+      "Resource": [
+        "arn:aws:ec2:us-east-2:REPLACE_ACCOUNT_ID:security-group/*",
+        "arn:aws:ec2:us-east-2:REPLACE_ACCOUNT_ID:volume/*"
+      ],
+      "Condition": { "StringEquals": { "ec2:ResourceTag/Project": "mojo-dllm-cpu-parity" } }
+    }
+  ]
+}

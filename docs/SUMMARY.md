@@ -19,6 +19,7 @@
 
 - [Development](development.md)
 - [Porting a model](model-porting.md)
+- [Cloud parity runs](cloud-parity.md)
 
 # Project
 

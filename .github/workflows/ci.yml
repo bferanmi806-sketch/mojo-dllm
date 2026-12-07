@@ -49,6 +49,10 @@ jobs:
         if: ${{ !cancelled() }}
         run: bash scripts/run_extra_group_tests.sh
 
+      - name: EC2 scripts self-test (stub aws, no account)
+        if: ${{ !cancelled() }}
+        run: uv run --frozen --only-group fixtures bash scripts/ec2/selftest.sh
+
       - name: Install markdownlint at its exact version
         if: ${{ !cancelled() }}
         run: npm install --global markdownlint-cli2@0.23.2
@@ -60,7 +64,7 @@ jobs:
 
       - name: shellcheck
         if: ${{ !cancelled() }}
-        run: shellcheck --severity=warning scripts/*.sh .githooks/*
+        run: shellcheck --severity=warning scripts/*.sh scripts/ec2/*.sh .githooks/*
 
       - name: yamllint
         if: ${{ !cancelled() }}
