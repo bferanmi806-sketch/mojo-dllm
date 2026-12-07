@@ -76,6 +76,11 @@ tests. If you add tests, run `UPDATE_TEST_COUNT=1 scripts/run-tests.sh` (for
 `tests/gpu/`, `UPDATE_TEST_COUNT=1 scripts/run-gpu-tests.sh`) and commit the
 new count with them.
 
+`TEST_FILE=tests/test_args.mojo scripts/run-tests.sh` builds and runs one file
+and prints `pin NOT checked (TEST_FILE run)`. Relative paths start at the
+repository root. Run the full script before pushing to check the total and
+per-file counts.
+
 ## Tests
 
 `scripts/run-tests.sh` compiles each `tests/test_*.mojo` and runs it. Fixtures
