@@ -191,7 +191,7 @@ check_build_id() {
     bash scripts/check_build_id.sh
 }
 shell_lint() {
-    need shellcheck && shellcheck --severity=warning scripts/*.sh scripts/ec2/*.sh .githooks/*
+    need shellcheck && shellcheck --severity=warning scripts/*.sh scripts/ec2/*.sh scripts/review/*.sh .githooks/*
 }
 yaml_lint() {
     need uv && uv run --frozen --only-group lint yamllint --strict .github

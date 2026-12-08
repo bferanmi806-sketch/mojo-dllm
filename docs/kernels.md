@@ -135,11 +135,10 @@ per 16-weight scale group for its 16 rows and every 8 tokens. (A Q4_K block
 scales every 32 weights, so it runs `mma.m16n8k32.s8` per sub-block instead.)
 The int32 result goes to f32 with the two scales and, for Q4_K, the min term.
 
-**Q4_K: packed in shared memory, unpacked in registers.** Removing the staging
-work cut the GEMM roughly in half
-(`bench/checks/2026-10-13-gemm-cost-split.json`: with staging done once, the
-GEMM took about 100 ms instead of about 220), while removing the mma saved
-only a few milliseconds. So a Q4_K block copies each row's 144-byte
+**Q4_K: packed in shared memory, unpacked in registers.** In the staging
+ablation (`bench/checks/2026-10-13-gemm-cost-split.json`), doing staging once
+reduced the GEMM from about 220 ms to about 100 ms. Removing the mma saved
+only a few milliseconds in the same experiment. A Q4_K block copies each row's 144-byte
 super-block as it is, in 16-byte loads: the 16-byte header (d, dmin and the
 packed scales) to one array, the 128 bytes of nibbles to another. A warp
 unpacks its A fragments in registers: word i of nibble pair p holds sub-block
