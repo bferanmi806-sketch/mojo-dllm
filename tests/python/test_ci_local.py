@@ -141,6 +141,16 @@ def test_only_rejects_unknown_ids_before_running_steps(fake_root: Path) -> None:
     assert "==>" not in result.stdout
 
 
+def test_only_rejects_a_trailing_empty_step_id(fake_root: Path) -> None:
+    result = run_ci_local(fake_root, "--only", "build,")
+
+    assert result.returncode == 2
+    assert result.stderr == (
+        "ci-local: unknown step id ''. Run scripts/ci-local.sh --list for the ids.\n"
+    )
+    assert "==>" not in result.stdout
+
+
 @pytest.mark.parametrize(
     "args",
     [
@@ -148,7 +158,9 @@ def test_only_rejects_unknown_ids_before_running_steps(fake_root: Path) -> None:
         ("--fast", "--only", "build"),
     ],
 )
-def test_only_cannot_be_combined_with_fast(fake_root: Path, args: tuple[str, ...]) -> None:
+def test_only_cannot_be_combined_with_fast(
+    fake_root: Path, args: tuple[str, ...]
+) -> None:
     result = run_ci_local(fake_root, *args)
 
     assert result.returncode == 2
@@ -161,11 +173,36 @@ def test_only_requires_a_nonempty_list(fake_root: Path, args: tuple[str, ...]) -
     result = run_ci_local(fake_root, *args)
 
     assert result.returncode == 2
-    assert result.stderr == "ci-local: --only needs a comma-separated list of step ids\n"
+    assert (
+        result.stderr == "ci-local: --only needs a comma-separated list of step ids\n"
+    )
     assert "==>" not in result.stdout
 
 
-def test_only_runs_a_passing_step_and_marks_both_partial_summaries(fake_root: Path) -> None:
+def test_repeated_only_requires_its_own_argument(fake_root: Path) -> None:
+    result = run_ci_local(fake_root, "--only", "hygiene", "--only")
+
+    assert result.returncode == 2
+    assert (
+        result.stderr == "ci-local: --only needs a comma-separated list of step ids\n"
+    )
+    assert "==>" not in result.stdout
+
+
+@pytest.mark.parametrize("line_break", ["\n", "\r", "\r\n"])
+def test_only_rejects_line_breaks_inside_the_id_list(
+    fake_root: Path, line_break: str
+) -> None:
+    result = run_ci_local(fake_root, "--only", f"hygiene{line_break}unknown")
+
+    assert result.returncode == 2
+    assert result.stderr == "ci-local: --only step ids cannot contain line breaks\n"
+    assert "==>" not in result.stdout
+
+
+def test_only_runs_a_passing_step_and_marks_both_partial_summaries(
+    fake_root: Path,
+) -> None:
     result = run_ci_local(fake_root, "--only", "hygiene")
 
     assert result.returncode == 0
@@ -182,7 +219,9 @@ def test_only_runs_selected_steps_and_marks_failure(fake_root: Path) -> None:
 
     assert result.returncode == 1
     assert "==> summary (partial run: build,format)" in result.stdout
-    assert result.stdout.index("==> mojo format") < result.stdout.index("==> build -Werror")
+    assert result.stdout.index("==> mojo format") < result.stdout.index(
+        "==> build -Werror"
+    )
     assert "==> hygiene" not in result.stdout
     assert result.stdout.splitlines()[-1] == (
         "ci-local: 1 step(s) failed (partial run)"

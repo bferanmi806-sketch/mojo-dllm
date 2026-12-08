@@ -31,10 +31,12 @@ while [ "$#" -gt 0 ]; do
             ;;
         --only)
             only_requested=true
-            if [ "$#" -gt 1 ] && [[ "$2" != -* ]]; then
-                only_arg="$2"
-                shift
+            if [ "$#" -lt 2 ] || [[ "$2" == -* ]]; then
+                echo "ci-local: --only needs a comma-separated list of step ids" >&2
+                exit 2
             fi
+            only_arg="$2"
+            shift
             ;;
         --install-hooks)
             git config core.hooksPath .githooks
@@ -65,6 +67,10 @@ fi
 if [ "$only_requested" = true ]; then
     if [ -z "$only_arg" ]; then
         echo "ci-local: --only needs a comma-separated list of step ids" >&2
+        exit 2
+    fi
+    if [[ "$only_arg" == *$'\n'* || "$only_arg" == *$'\r'* ]]; then
+        echo "ci-local: --only step ids cannot contain line breaks" >&2
         exit 2
     fi
     if [[ "$only_arg" == ,* || "$only_arg" == *, || "$only_arg" == *,,* ]]; then
