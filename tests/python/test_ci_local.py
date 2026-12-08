@@ -189,6 +189,17 @@ def test_repeated_only_requires_its_own_argument(fake_root: Path) -> None:
     assert "==>" not in result.stdout
 
 
+@pytest.mark.parametrize("previous_id", ["nope", ""])
+def test_only_rejects_repeated_selectors_without_overriding_prior_values(
+    fake_root: Path, previous_id: str
+) -> None:
+    result = run_ci_local(fake_root, "--only", previous_id, "--only", "hygiene")
+
+    assert result.returncode == 2
+    assert result.stderr == "ci-local: --only may be specified only once\n"
+    assert "==>" not in result.stdout
+
+
 @pytest.mark.parametrize("line_break", ["\n", "\r", "\r\n"])
 def test_only_rejects_line_breaks_inside_the_id_list(
     fake_root: Path, line_break: str

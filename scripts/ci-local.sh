@@ -30,11 +30,15 @@ while [ "$#" -gt 0 ]; do
             fast_requested=true
             ;;
         --only)
-            only_requested=true
             if [ "$#" -lt 2 ] || [[ "$2" == -* ]]; then
                 echo "ci-local: --only needs a comma-separated list of step ids" >&2
                 exit 2
             fi
+            if [ "$only_requested" = true ]; then
+                echo "ci-local: --only may be specified only once" >&2
+                exit 2
+            fi
+            only_requested=true
             only_arg="$2"
             shift
             ;;
