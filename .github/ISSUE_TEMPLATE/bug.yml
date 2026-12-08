@@ -2,6 +2,13 @@ name: Bug report
 description: Something produced an error, a crash, or wrong output.
 labels: ["bug"]
 body:
+  - type: markdown
+    attributes:
+      value: |
+        A crash or out-of-bounds read on a malformed model file is a security bug.
+        Do not open an issue for it. Send a private report to
+        https://github.com/dllm-labs/mojo-dllm/security/advisories/new
+        (see [SECURITY.md](https://github.com/dllm-labs/mojo-dllm/blob/main/SECURITY.md)).
   - type: textarea
     id: command
     attributes:
@@ -24,6 +31,18 @@ body:
       description: File name and sha256.
     validations:
       required: true
+  - type: dropdown
+    id: device
+    attributes:
+      label: Device
+      description: >-
+        The device the failing run used. `./mojo-dllm run` prints it on stderr
+        as `device: cpu (...)` or `device: gpu (...)`.
+      options:
+        - CPU
+        - GPU (--device gpu)
+    validations:
+      required: true
   - type: textarea
     id: env
     attributes:
@@ -32,3 +51,12 @@ body:
       render: text
     validations:
       required: true
+  - type: checkboxes
+    id: checks
+    attributes:
+      label: Before you submit
+      options:
+        - label: I searched the open and closed issues for the same error.
+          required: true
+        - label: I reproduced it on the latest commit of `main`.
+          required: true

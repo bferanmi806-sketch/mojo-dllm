@@ -54,23 +54,25 @@ needs:
 3. In the last layer, only the requested positions continue past attention.
 4. Final RMSNorm and the output projection run on the requested rows only.
 
-The forward pass allocates nothing: every activation buffer is sized once for
-the longest canvas the run will use.
+The model sizes its reusable activation buffers for the longest canvas at
+construction. CPU attention allocates a scratch buffer for scores on each layer
+call. Each work item writes its scores before softmax reads them, so this
+buffer does not need to be zero-filled.
 
 ## Memory
 
 The GGUF file is memory-mapped. At load, every projection matrix is repacked
 into a heap block (see [The quantized GEMM](kernels.md)) and its mapped pages
 are released, so the model is resident once. Q4_K stays 4-bit after
-repacking. Q6_K expands to one byte per weight, which costs about 0.4 GB on
-LLaDA-8B and buys a simpler inner loop. The embedding table stays mapped and
-faults in as needed. Norm vectors and biases are decoded into f32 arrays at
-load.
+repacking. The CPU Q6_K layout uses one byte for each quantized weight plus
+the scale data. It stores 276 bytes per 256 weights, compared with 210 bytes
+in GGUF. The wider layout allows a simpler inner loop. The embedding table
+stays mapped and faults in as needed. Norm vectors and biases are decoded into
+f32 arrays at load.
 
 ## Threads
 
 `sys/parallel.mojo` hands out work items from a shared atomic counter. On a
 hybrid CPU (performance and efficiency cores) a static split makes every
 parallel region wait for the slowest core; claiming items one at a time lets
-the fast cores take more. On the development laptop the static split left
-every GEMM waiting on the four efficiency cores.
+the fast cores take more.
