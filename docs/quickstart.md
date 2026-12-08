@@ -5,6 +5,9 @@ memory, and [uv](https://docs.astral.sh/uv/). uv installs the pinned Mojo
 toolchain (Mojo 1.1.0, max-core 26.6.0) into the project's `.venv`; nothing
 goes system-wide.
 
+If `setup` or `doctor` reports a problem, [Troubleshooting](troubleshooting.md)
+explains each line `doctor` prints.
+
 ## 1. Set up
 
 ```bash

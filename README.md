@@ -142,6 +142,7 @@ builds `build/mojo-dllm`, offers to download LLaDA-8B (4.9 GB, sha256
 checked) and runs a short smoke test. A second `setup` skips the build and
 the download when they are current. `./mojo-dllm doctor` reports what is
 missing and how to fix it (a missing GPU says that the CPU will be used).
+[Troubleshooting](docs/troubleshooting.md) explains each line `doctor` prints.
 
 You need Linux on x86-64 with AVX2, glibc 2.34 or newer, and about 6 GB of
 free memory. `run` picks an NVIDIA GPU with compute capability 8.0 or newer

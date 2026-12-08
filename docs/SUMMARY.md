@@ -6,6 +6,7 @@
 
 - [Quick start](quickstart.md)
 - [Command line](cli.md)
+- [Troubleshooting](troubleshooting.md)
 - [Benchmarks](benchmarks.md)
 
 # How it works
