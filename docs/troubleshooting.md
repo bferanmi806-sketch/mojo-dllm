@@ -94,11 +94,11 @@ For errors from the binary itself, see [Errors](cli.md#errors).
 
 ## gpu
 
-### no NVIDIA GPU found (nvidia-smi missing or failed)
+### nvidia-smi failed: REASON
 
-This is the fallback when no GPU probe reason is available. With the real
-machine probes, a missing or failed `nvidia-smi` reports the reason as
-`nvidia-smi failed: REASON`. The fix `doctor` prints:
+This means `nvidia-smi` is missing or its query failed. The fallback heading
+when no GPU probe reason is available is
+`no NVIDIA GPU found (nvidia-smi missing or failed)`. The fix `doctor` prints:
 `device: cpu will be used`. With `--device auto`, `run` and `setup` continue
 on the CPU when no usable GPU is found.
 
@@ -107,7 +107,7 @@ on the CPU when no usable GPU is found.
 This means a line of the `nvidia-smi` query is not a GPU name, compute
 capability and free-memory value. The fix `doctor` prints:
 `run nvidia-smi and check the driver; device: cpu will be used`. With
-`--device auto`, `run` and `setup` now continue on the CPU for this case.
+`--device auto`, `run` and `setup` continue on the CPU for this case.
 
 ### nvidia-smi lists no device
 
