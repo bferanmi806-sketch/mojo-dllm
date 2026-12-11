@@ -6,6 +6,7 @@
 #   scripts/ci-local.sh --fast          hygiene + format + build (the pre-commit set)
 #   scripts/ci-local.sh --install-hooks point git at .githooks and exit
 #   scripts/ci-local.sh --list          print the step ids, one per line
+#   scripts/ci-local.sh --only ID[,ID]   run only those steps (ids from --list)
 #
 # Every step runs even after an earlier one fails, and the summary lists all
 # of them. A required tool that is missing is a FAIL, never a skip: a gate that
@@ -18,9 +19,29 @@ cd "$repo_root" || exit 1
 STEP_IDS=(hygiene format build build-id tests no-gpu visual env gpu-test-count gpu-tests gpu-build shellcheck yamllint markdownlint launcher-tests script-lock extra-tests ec2-selftest claims fixtures docs action-pins)
 
 mode=full
+only_requested=false
+only_arg=""
+fast_requested=false
+ONLY_IDS=()
 while [ "$#" -gt 0 ]; do
     case "$1" in
-        --fast) mode=fast ;;
+        --fast)
+            mode=fast
+            fast_requested=true
+            ;;
+        --only)
+            if [ "$#" -lt 2 ] || [[ "$2" == -* ]]; then
+                echo "ci-local: --only needs a comma-separated list of step ids" >&2
+                exit 2
+            fi
+            if [ "$only_requested" = true ]; then
+                echo "ci-local: --only may be specified only once" >&2
+                exit 2
+            fi
+            only_requested=true
+            only_arg="$2"
+            shift
+            ;;
         --install-hooks)
             git config core.hooksPath .githooks
             echo "ci-local: hooks enabled (pre-commit: --fast, pre-push: full)."
@@ -43,6 +64,39 @@ while [ "$#" -gt 0 ]; do
     shift
 done
 
+if [ "$only_requested" = true ] && [ "$fast_requested" = true ]; then
+    echo "ci-local: --only cannot be combined with --fast" >&2
+    exit 2
+fi
+if [ "$only_requested" = true ]; then
+    if [ -z "$only_arg" ]; then
+        echo "ci-local: --only needs a comma-separated list of step ids" >&2
+        exit 2
+    fi
+    if [[ "$only_arg" == *$'\n'* || "$only_arg" == *$'\r'* ]]; then
+        echo "ci-local: --only step ids cannot contain line breaks" >&2
+        exit 2
+    fi
+    if [[ "$only_arg" == ,* || "$only_arg" == *, || "$only_arg" == *,,* ]]; then
+        printf "ci-local: unknown step id ''. Run scripts/ci-local.sh --list for the ids.\n" >&2
+        exit 2
+    fi
+    IFS=',' read -r -a ONLY_IDS <<<"$only_arg"
+    for requested_id in "${ONLY_IDS[@]}"; do
+        valid_id=false
+        for known_id in "${STEP_IDS[@]}"; do
+            if [ "$requested_id" = "$known_id" ]; then
+                valid_id=true
+                break
+            fi
+        done
+        if [ "$valid_id" != true ]; then
+            printf "ci-local: unknown step id '%s'. Run scripts/ci-local.sh --list for the ids.\n" "$requested_id" >&2
+            exit 2
+        fi
+    done
+fi
+
 # uv's installer puts it in ~/.local/bin, which may not be on PATH in a git hook
 # or a shell whose rc file the installer was told not to edit.
 if ! command -v uv >/dev/null 2>&1 && [ -x "$HOME/.local/bin/uv" ]; then
@@ -54,6 +108,20 @@ export MOJO
 
 RESULTS=()
 failures=0
+ran=0
+selected_step() {
+    local candidate="$1"
+    local requested_id
+    if [ "$only_requested" != true ]; then
+        return 0
+    fi
+    for requested_id in "${ONLY_IDS[@]}"; do
+        if [ "$candidate" = "$requested_id" ]; then
+            return 0
+        fi
+    done
+    return 1
+}
 step() {
     if [ "$#" -lt 3 ]; then
         echo "ci-local: step needs an id, label, and command" >&2
@@ -77,7 +145,10 @@ step() {
         failures=$((failures + 1))
         return 1
     fi
-    # The stable id is consumed here; issue #115 will use it for --only.
+    if ! selected_step "$id"; then
+        return 0
+    fi
+    ran=$((ran + 1))
     shift 2
     printf '\n==> %s\n' "$label"
     if "$@"; then
@@ -86,6 +157,12 @@ step() {
         RESULTS+=("FAIL  $label")
         failures=$((failures + 1))
     fi
+}
+run_gpu_tests_step() {
+    step gpu-tests "GPU tests (count pinned)" bash scripts/run-gpu-tests.sh
+}
+run_gpu_build_step() {
+    step gpu-build "GPU test suite builds" bash scripts/build.sh tests/gpu/test_gpu.mojo build/tests/test_gpu
 }
 need() {
     command -v "$1" >/dev/null 2>&1 || {
@@ -160,13 +237,27 @@ if [ "$mode" = full ]; then
     step visual "--visual-interval errors before model loading" bash scripts/check_visual.sh
     step env "MOJO_DLLM_* variables reach run" bash scripts/check_env.sh
     step gpu-test-count "GPU test count matches its pin" bash scripts/check_gpu_test_count.sh
-    gpus="$(nvidia-smi -L 2>/dev/null)"
-    if grep -q '^GPU ' <<<"$gpus"; then
-        step gpu-tests "GPU tests (count pinned)" bash scripts/run-gpu-tests.sh
+    if [ "$only_requested" = true ]; then
+        if selected_step gpu-tests; then
+            gpus="$(nvidia-smi -L 2>/dev/null)"
+            if grep -q '^GPU ' <<<"$gpus"; then
+                run_gpu_tests_step
+            else
+                RESULTS+=("SKIP  GPU tests (no NVIDIA GPU on this machine; nothing was checked)")
+            fi
+        fi
+        if selected_step gpu-build; then
+            run_gpu_build_step
+        fi
     else
-        # CI builds the suite on its GPU-less runner; so does a machine without a GPU.
-        step gpu-build "GPU test suite builds" bash scripts/build.sh tests/gpu/test_gpu.mojo build/tests/test_gpu
-        RESULTS+=("SKIP  GPU tests (no NVIDIA GPU on this machine; nothing was checked)")
+        gpus="$(nvidia-smi -L 2>/dev/null)"
+        if grep -q '^GPU ' <<<"$gpus"; then
+            run_gpu_tests_step
+        else
+            # CI builds the suite on its GPU-less runner; so does a machine without a GPU.
+            run_gpu_build_step
+            RESULTS+=("SKIP  GPU tests (no NVIDIA GPU on this machine; nothing was checked)")
+        fi
     fi
     step shellcheck "shellcheck" shell_lint
     step yamllint "yamllint" yaml_lint
@@ -181,14 +272,31 @@ if [ "$mode" = full ]; then
     step action-pins "action pins match their tags" action_pins
 fi
 
-printf '\n==> summary (%s)\n' "$mode"
+if [ "$only_requested" = true ]; then
+    summary_mode="partial run: $only_arg"
+else
+    summary_mode="$mode"
+fi
+printf '\n==> summary (%s)\n' "$summary_mode"
 printf '  %s\n' "${RESULTS[@]}"
+if [ "$only_requested" = true ] && [ "$ran" -eq 0 ]; then
+    echo "ci-local: no selected step ran" >&2
+    exit 1
+fi
 if [ "$failures" -gt 0 ]; then
-    printf 'ci-local: %d step(s) failed\n' "$failures"
+    if [ "$only_requested" = true ]; then
+        printf 'ci-local: %d step(s) failed (partial run)\n' "$failures"
+    else
+        printf 'ci-local: %d step(s) failed\n' "$failures"
+    fi
     exit 1
 fi
 skipped=0
 for r in "${RESULTS[@]}"; do
     [[ "$r" == SKIP* ]] && skipped=$((skipped + 1))
 done
-echo "ci-local: $((${#RESULTS[@]} - skipped)) steps passed, $skipped skipped"
+if [ "$only_requested" = true ]; then
+    echo "ci-local: $((${#RESULTS[@]} - skipped)) steps passed, $skipped skipped (partial run)"
+else
+    echo "ci-local: $((${#RESULTS[@]} - skipped)) steps passed, $skipped skipped"
+fi
