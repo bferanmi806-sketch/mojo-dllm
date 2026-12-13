@@ -297,7 +297,7 @@ semantic versioning (0.y: minor bumps may break things).
 
 ### Changed
 
-- CI hardening merged on 2026-11-04 scopes Pages and OIDC permissions to the deploy job (#134), sets a timeout on every CI job (#135), verifies action pins against exact tag refs and rejects branch markers in pin comments (#137, #138), and pins TruffleHog to v3.99.8 while checking that the scanner image version matches the pin (#136, #139).
+- CI hardening merged on 2026-11-04 scopes Pages and OIDC permissions to the deploy job (#134), sets a timeout on every CI job (#135), verifies action pins against exact tag refs and rejects branch markers in pin comments (#137, #138), and pins the TruffleHog action and scanner image to release 3.99.8 (#136, #139).
 - A Dream run refuses `--block-length` by name (`--block-length applies to llada only, not dream`) before the model loads (#206).
   Dream has no blocks and never read it; the benchmark, parity, dispatch and profile scripts stopped passing it for Dream in the part 2
   fixes, so the refusal no longer breaks them.
