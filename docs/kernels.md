@@ -127,13 +127,15 @@ activation scale:
 sum w x = d*sc*dx * sum(q * qx)  -  dmin*m * (dx * sum(qx))
 ```
 
-**One mma per scale group.** A Q6_K thread block computes 64 weight rows by a
-tile of 32, 64 or 80 tokens. For each 256-wide super-block it copies the
-weights into shared memory (see the Q6_K paragraph below), copies the matching
-activations next to them, and each of its 4 warps runs one `mma.m16n8k16.s8`
-per 16-weight scale group for its 16 rows and every 8 tokens. (A Q4_K block
-scales every 32 weights, so it runs `mma.m16n8k32.s8` per sub-block instead.)
-The int32 result goes to f32 with the two scales and, for Q4_K, the min term.
+**One mma per scale group.** A Q6_K thread block normally computes 64 weight
+rows by a tile of 32, 64 or 80 tokens. On compute capability 12, it can also
+use the 16-token tile and 128-row vocabulary tile described below. For each
+256-wide super-block it copies the weights into shared memory (see the Q6_K
+paragraph below), copies the matching activations next to them, and each warp
+runs one `mma.m16n8k16.s8` per 16-weight scale group for its 16 rows and every
+8 tokens: 4 warps for 64 rows or 8 for 128. (A Q4_K block scales every 32
+weights, so it runs `mma.m16n8k32.s8` per sub-block instead.) The int32 result
+goes to f32 with the two scales and, for Q4_K, the min term.
 
 **Q4_K: packed in shared memory, unpacked in registers.** In the staging
 ablation (`bench/checks/2026-10-13-gemm-cost-split.json`), doing staging once

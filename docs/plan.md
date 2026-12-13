@@ -98,8 +98,8 @@ Local first: `scripts/ci-local.sh` runs everything; pre-commit runs the fast
 set, pre-push the full set. GitHub Actions runs the same gates on push and PR,
 except that it builds the GPU suite without running it, split into three jobs
 (`.github/workflows/ci.yml`). `.github/workflows/docs.yml` deploys the book to
-GitHub Pages on pushes to `main` that touch `docs/`, `book.toml`, `theme/` or
-`assets/`.
+GitHub Pages on pushes to `main` that touch `docs/`, `book.toml`, `theme/`,
+`assets/` or `.github/workflows/docs.yml`, and on `workflow_dispatch`.
 
 ## Milestones
 

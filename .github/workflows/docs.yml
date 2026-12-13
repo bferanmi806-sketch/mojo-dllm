@@ -21,9 +21,8 @@ concurrency:
 
 jobs:
   build:
-    # Pages needs a public repository on the free plan. Gating on visibility
-    # keeps this workflow green while the repo is private; it starts deploying
-    # by itself on the day the repo goes public.
+    # Pages deploys only from a public repository, so a private fork skips
+    # this job instead of failing it.
     if: github.event.repository.visibility == 'public'
     runs-on: ubuntu-24.04
     timeout-minutes: 10

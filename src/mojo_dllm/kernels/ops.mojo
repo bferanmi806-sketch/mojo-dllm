@@ -1,4 +1,5 @@
-"""Transformer primitives in f32: RMSNorm, NORM RoPE, attention, SwiGLU.
+"""Transformer primitives in f32: RMSNorm, RoPE (NORM and NEOX pairings),
+attention, and SwiGLU.
 
 These are a small share of a denoising step (the linear layers are over 98% of
 the arithmetic), so they favour clarity and SIMD over cleverness.

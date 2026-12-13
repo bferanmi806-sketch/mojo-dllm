@@ -6,6 +6,12 @@ semantic versioning (0.y: minor bumps may break things).
 
 ## [Unreleased]
 
+### Added
+
+- Tiny-model generation goldens and sampler schedule checks (#69), CPU smoke and parity evidence for LLaDA-1.5,
+  Dream-Coder and DiffuCoder (#70), and Blackwell Q4_K/Q6_K tile dispatch with exact-output checks (#71, #72). The
+  CPU and GPU test-count pins track these CI checks.
+
 ## [0.4.0] - 2026-12-06
 
 ### Added
