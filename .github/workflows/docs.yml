@@ -21,7 +21,7 @@ concurrency:
 
 jobs:
   build:
-    # Pages deploys only from a public repository, so a private fork skips
+    # Only public repositories build Pages here; private repositories skip
     # this job instead of failing it.
     if: github.event.repository.visibility == 'public'
     runs-on: ubuntu-24.04

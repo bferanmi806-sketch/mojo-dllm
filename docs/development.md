@@ -242,10 +242,11 @@ it. The benchmark harness kills any process named
 `pytest` while it runs, because test suites from other work on the
 development machine kept starting mid-benchmark. Set `"kill_pytest": false`
 in a config to turn that off; the GPU configs (`bench/config-gpu.json`,
-`bench/config-dream-gpu.json`) and fair-run configs
-(`bench/config-fair-cpu.json`, `bench/config-fair-gpu.json`) do.
-They compare `--device gpu` with llama.cpp's diffusion example built with
-CUDA in `build-cuda/`:
+`bench/config-dream-gpu.json`) do, since a GPU run leaves the CPU nearly idle.
+The fair-run configs (`bench/config-fair-cpu.json`,
+`bench/config-fair-gpu.json`) also set it to false. The GPU configs compare
+`--device gpu` with llama.cpp's diffusion example built with CUDA in
+`build-cuda/`:
 
 ```bash
 cmake -B build-cuda -DGGML_CUDA=ON -DCMAKE_CUDA_ARCHITECTURES=86

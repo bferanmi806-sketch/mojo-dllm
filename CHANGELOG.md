@@ -6,12 +6,6 @@ semantic versioning (0.y: minor bumps may break things).
 
 ## [Unreleased]
 
-### Added
-
-- Tiny-model generation goldens and sampler schedule checks (#69), CPU smoke and parity evidence for LLaDA-1.5,
-  Dream-Coder and DiffuCoder (#70), and Blackwell Q4_K/Q6_K tile dispatch with exact-output checks (#71, #72). The
-  CPU and GPU test-count pins track these CI checks.
-
 ## [0.4.0] - 2026-12-06
 
 ### Added
@@ -134,6 +128,9 @@ semantic versioning (0.y: minor bumps may break things).
 
 ### Added
 
+- Tiny-model generation goldens and sampler schedule checks (#69), CPU smoke and parity evidence for LLaDA-1.5,
+  Dream-Coder and DiffuCoder (#70), and Blackwell Q4_K/Q6_K tile dispatch with exact-output checks (#71, #72). The
+  CPU and GPU test-count pins were updated to cover the added checks.
 - `bench/engines/sglang.py`, an engine for `bench/eval_engine.py` that answers GSM8K through the OpenAI-compatible
   endpoint of a running SGLang server (issue #180): `--engine sglang --base-url URL`, with the declared `--dtype`,
   `--algorithm`, `--checkpoint`, `--max-running-requests` and `--chat-template`. The request has four fields (`model`,
