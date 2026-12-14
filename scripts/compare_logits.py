@@ -104,6 +104,10 @@ def main() -> int:
                  "--rows", ",".join(map(str, rows)), "--out", str(f), "--device", device])
             a = array("f")
             a.frombytes(f.read_bytes())
+        if not a:
+            raise SystemExit(f"compare_logits: {root.name} {device} logits file {f} is empty")
+        if not rows:
+            raise SystemExit("compare_logits: no rows to compare; the prompt and masked canvas are empty")
         if len(a) % len(rows):
             raise SystemExit(f"logits file holds {len(a)} floats, not a multiple of {len(rows)} rows")
         vocab = len(a) // len(rows)
@@ -114,15 +118,12 @@ def main() -> int:
     ref = logits(base, "cpu")
     A, B = logits(base, "gpu"), logits(new, "gpu")
 
-    def summary(X: list[array]) -> dict:
-        return summarize(X, ref, len(toks))
-
     ab = [cos(A[r], B[r]) for r in rows]
     doc = dict(
         date=dt.date.today().isoformat(), model=pathlib.Path(model).name, rows=len(rows), prompt_rows=len(toks),
         method="logits for every row of the prompt plus masked tokens; per-row cosine against the base checkout's f32 CPU run",
-        base=dict(version=heads["base"], binary_sha256=hashes["base"], **summary(A)),
-        new=dict(version=heads["new"], binary_sha256=hashes["new"], **summary(B)),
+        base=dict(version=heads["base"], binary_sha256=hashes["base"], **summarize(A, ref, len(toks))),
+        new=dict(version=heads["new"], binary_sha256=hashes["new"], **summarize(B, ref, len(toks))),
         base_vs_new=dict(median_cosine=median(ab), min_cosine=min(ab),
                          argmax_agree=sum(argmax(A[r]) == argmax(B[r]) for r in rows)),
     )

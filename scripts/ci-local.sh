@@ -16,7 +16,7 @@ set -uo pipefail
 repo_root="$(cd "$(dirname "${BASH_SOURCE[0]}")/.." && pwd)"
 cd "$repo_root" || exit 1
 
-STEP_IDS=(hygiene format build build-id tests no-gpu visual env gpu-test-count gpu-tests gpu-build shellcheck yamllint markdownlint launcher-tests script-lock extra-tests ec2-selftest claims fixtures docs action-pins)
+STEP_IDS=(hygiene format build build-id tests no-gpu visual env gpu-test-count gpu-tests gpu-build shellcheck yamllint markdownlint launcher-tests script-lock extra-tests ec2-selftest claims python-tool-tests fixtures docs action-pins)
 
 mode=full
 only_requested=false
@@ -211,6 +211,9 @@ claims() {
         uv run --no-project python bench/eval_gsm8k.py --self-test &&
         timeout 300 uv run --frozen --only-group fixtures python scripts/check_weights.py --self-test
 }
+python_tool_tests() {
+    need uv && uv run --frozen --only-group fixtures bash scripts/run-py-tests.sh
+}
 ec2_selftest() {
     # A stub `aws`: no account, no network. The fixtures group gives its contract check numpy.
     need uv && uv run --frozen --only-group fixtures bash scripts/ec2/selftest.sh
@@ -267,6 +270,7 @@ if [ "$mode" = full ]; then
     step extra-tests "tests that need the fixtures and lint groups" bash scripts/run_extra_group_tests.sh
     step ec2-selftest "EC2 scripts self-test (stub aws, no account)" ec2_selftest
     step claims "published numbers match their evidence (tables, GSM8K and checker self-tests)" claims
+    step python-tool-tests "Python benchmark tool tests (count pinned)" python_tool_tests
     step fixtures "fixtures match their generators" fixtures_match
     step docs "docs build + links" docs_build
     step action-pins "action pins match their tags" action_pins

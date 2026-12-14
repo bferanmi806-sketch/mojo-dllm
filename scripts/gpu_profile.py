@@ -83,6 +83,56 @@ def group_of(name: str, groups: list[tuple[str, str]] = GROUPS) -> str:
     return "other:" + re.sub(r"_[0-9a-f]{16}$", "", name)[:60]
 
 
+def summarize_trace(kern_text: str, mem_text: str, forwards: int, llama: bool,
+                    n_layers: int) -> tuple[dict[str, dict], dict[str, dict], dict[str, dict]]:
+    """Aggregate synthetic or real Nsight CSV output without requiring a GPU or Nsight."""
+    def rows(text: str, label: str, require_data: bool = True) -> list[dict[str, str]]:
+        lines = [l for l in text.splitlines() if l.startswith(("Time", '"', "0", "1", "2", "3", "4", "5", "6", "7", "8", "9"))]
+        if not lines or not lines[0].startswith("Time"):
+            raise SystemExit(f"gpu_profile: nsys {label} stats printed no table")
+        result = list(csv.DictReader(io.StringIO("\n".join(lines))))
+        if require_data and not result:
+            raise SystemExit(f"gpu_profile: nsys {label} table has no data rows")
+        return result
+
+    groups: dict[str, dict] = {}
+    gemm_shapes: dict[str, dict] = {}
+    for r in rows(kern_text, "kernel"):
+        name = r["Name"]
+        g = group_of(name, LLAMA_GROUPS if llama else GROUPS)
+        ns = float(r["Total Time (ns)"])
+        n = int(r["Instances"])
+        med = float(r["Med (ns)"]) * n
+        e = groups.setdefault(g, dict(ms_per_forward=0.0, median_ms_per_forward=0.0, launches_per_forward=0.0))
+        e["ms_per_forward"] += ns / 1e6 / forwards
+        # Median instance x launches: robust to a few slow instances when
+        # something else briefly holds the GPU or the clocks dip.
+        e["median_ms_per_forward"] += med / 1e6 / forwards
+        e["launches_per_forward"] += n / forwards
+        if g.startswith("gemm"):
+            key = f"{g} grid {' x '.join(r['GridXYZ'].split())}"
+            s = gemm_shapes.setdefault(key, dict(ms_per_forward=0.0, median_ms_per_forward=0.0,
+                                                 launches_per_forward=0.0))
+            s["ms_per_forward"] += ns / 1e6 / forwards
+            s["median_ms_per_forward"] += med / 1e6 / forwards
+            s["launches_per_forward"] += n / forwards
+    # Copy totals cover the whole run, including the one-time weight upload,
+    # so they are reported per run, not per forward pass.
+    copies = {}
+    for r in rows(mem_text, "memory", require_data=False):
+        copies[r["Operation"].strip('"[]')] = dict(
+            ms_total=float(r["Total Time (ns)"]) / 1e6, count=int(r["Count"]))
+    if llama:
+        # The forward count is assumed, not reported: attention runs once per
+        # layer, so check it ran layers x steps times, or every per-forward
+        # figure would be off.
+        att = groups.get("attention", {}).get("launches_per_forward", 0)
+        if abs(att - n_layers) > 1e-9:
+            raise SystemExit(f"gpu_profile: {att} attention launches per forward, expected {n_layers}; "
+                             f"the trace is not {forwards} forward passes")
+    return groups, gemm_shapes, copies
+
+
 def mojo_command(root: pathlib.Path, model: str, prompt: str, max_tokens: int, steps: int, block_length: int,
                  arch: str) -> list[str]:
     """The `mojo-dllm run` this script traces. Dream has no blocks and ignores --block-length: it is left out."""
@@ -168,47 +218,7 @@ def main() -> int:
     kern = run(stats + ["--report", "gpukerngbsum", str(rep)]).stdout
     mem = run(stats + ["--report", "gpumemtimesum", str(rep)]).stdout
 
-    def rows(text: str) -> list[dict]:
-        lines = [l for l in text.splitlines() if l.startswith(("Time", '"', "0", "1", "2", "3", "4", "5", "6", "7", "8", "9"))]
-        if not lines or not lines[0].startswith("Time"):
-            raise SystemExit("gpu_profile: nsys stats printed no table")
-        return list(csv.DictReader(io.StringIO("\n".join(lines))))
-
-    groups: dict[str, dict] = {}
-    gemm_shapes: dict[str, dict] = {}
-    for r in rows(kern):
-        name = r["Name"]
-        g = group_of(name, LLAMA_GROUPS if llama else GROUPS)
-        ns = float(r["Total Time (ns)"])
-        n = int(r["Instances"])
-        med = float(r["Med (ns)"]) * n
-        e = groups.setdefault(g, dict(ms_per_forward=0.0, median_ms_per_forward=0.0, launches_per_forward=0.0))
-        e["ms_per_forward"] += ns / 1e6 / forwards
-        # Median instance x launches: robust to a few slow instances when
-        # something else briefly holds the GPU or the clocks dip.
-        e["median_ms_per_forward"] += med / 1e6 / forwards
-        e["launches_per_forward"] += n / forwards
-        if g.startswith("gemm"):
-            key = f"{g} grid {' x '.join(r['GridXYZ'].split())}"
-            s = gemm_shapes.setdefault(key, dict(ms_per_forward=0.0, median_ms_per_forward=0.0,
-                                                 launches_per_forward=0.0))
-            s["ms_per_forward"] += ns / 1e6 / forwards
-            s["median_ms_per_forward"] += med / 1e6 / forwards
-            s["launches_per_forward"] += n / forwards
-    # Copy totals cover the whole run, including the one-time weight upload,
-    # so they are reported per run, not per forward pass.
-    copies = {}
-    for r in rows(mem):
-        copies[r["Operation"].strip('"[]')] = dict(
-            ms_total=float(r["Total Time (ns)"]) / 1e6, count=int(r["Count"]))
-    if llama:
-        # The forward count is assumed, not reported: attention runs once per
-        # layer, so check it ran layers x steps times, or every per-forward
-        # figure would be off.
-        att = groups.get("attention", {}).get("launches_per_forward", 0)
-        if abs(att - n_layers) > 1e-9:
-            raise SystemExit(f"gpu_profile: {att} attention launches per forward, expected {n_layers}; "
-                             f"the trace is not {forwards} forward passes")
+    groups, gemm_shapes, copies = summarize_trace(kern, mem, forwards, llama, n_layers if llama else 0)
     kernel_ms = sum(e["ms_per_forward"] for e in groups.values())
     if llama:
         lroot = args.llama_cpp

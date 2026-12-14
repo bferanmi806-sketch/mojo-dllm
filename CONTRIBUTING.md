@@ -15,10 +15,10 @@ scripts/ci-local.sh --install-hooks   # gates on commit and push
 
 Run `scripts/ci-local.sh`. It runs the CI gates: hygiene scan, `mojo format`,
 a `-Werror` build, the tests with their pinned count, the no-GPU and
-visual-option checks, the launcher tests, lint, the benchmark-table check with
-the eval and weight-checker self-tests, the docs build and the action-pin
-check. It runs the GPU tests when `nvidia-smi` lists a GPU and skips them
-otherwise, where CI only builds them.
+visual-option checks, the launcher tests, the pinned Python benchmark-tool
+tests, lint, the benchmark-table check with the eval and weight-checker
+self-tests, the docs build and the action-pin check. It runs the GPU tests when
+`nvidia-smi` lists a GPU and skips them otherwise; CI only builds them.
 [Development](docs/development.md) explains each one and lists the tools the
 script needs. A missing tool shows as `FAIL`.
 

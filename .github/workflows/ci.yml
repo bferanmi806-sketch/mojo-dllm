@@ -82,6 +82,10 @@ jobs:
         if: ${{ !cancelled() }}
         run: uv run --no-project python bench/eval_gsm8k.py --self-test
 
+      - name: Python tool tests (count pinned)
+        if: ${{ !cancelled() }}
+        run: uv run --frozen --only-group fixtures bash scripts/run-py-tests.sh
+
       - name: check_weights self-test
         if: ${{ !cancelled() }}
         # A regression in the FIFO guard hangs instead of failing.
