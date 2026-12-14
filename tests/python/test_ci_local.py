@@ -28,6 +28,7 @@ EXPECTED_STEP_IDS = [
     "extra-tests",
     "ec2-selftest",
     "claims",
+    "python-tool-tests",
     "fixtures",
     "docs",
     "action-pins",
