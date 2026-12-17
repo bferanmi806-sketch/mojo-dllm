@@ -30,6 +30,25 @@ class SummaryTests(unittest.TestCase):
 
 
 class CompareLogitsMainTests(unittest.TestCase):
+    def test_empty_canvas_refuses_before_running_logits(self) -> None:
+        with tempfile.TemporaryDirectory() as directory:
+            root = Path(directory)
+            output = root / "result.json"
+            argv = ["compare_logits.py", "--model", "m.gguf", "--base", str(root / "base"),
+                    "--new", str(root / "new"), "--out", str(output), "--masked", "0"]
+            with (
+                patch.object(compare_logits, "version", return_value="same"),
+                patch.object(compare_logits.ab_evidence, "binary_sha256", return_value="hash"),
+                patch.object(compare_logits.ab_evidence, "require_distinct_builds"),
+                patch.object(compare_logits, "run", return_value="[]") as run,
+                patch.object(sys, "argv", argv),
+            ):
+                with self.assertRaisesRegex(SystemExit, "no rows to compare"):
+                    compare_logits.main()
+            self.assertEqual(run.call_count, 1)
+            self.assertIn("tokenize", run.call_args.args[0])
+            self.assertFalse(output.exists())
+
     def test_empty_logits_file_is_named_and_does_not_write_output(self) -> None:
         with tempfile.TemporaryDirectory() as directory:
             root = Path(directory)

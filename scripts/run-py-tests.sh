@@ -34,8 +34,8 @@ for file in "${files[@]}"; do
     printf '%s\n' "$out"
     summary="$(grep -E '^Ran [0-9]+ tests? in ' <<<"$out" | tail -1)"
     count="$(sed -E 's/^Ran ([0-9]+) tests? in .*/\1/' <<<"$summary")"
-    success="$(grep -E '^OK( \(skipped=[0-9]+\))?$' <<<"$out" | tail -1)"
-    if [ "$rc" -ne 0 ] || [ -z "$summary" ] || [ -z "$success" ] || grep -q 'skipped' <<<"$out" || [ "${count:-0}" -eq 0 ]; then
+    success="$(grep -E '^OK$' <<<"$out" | tail -1)"
+    if [ "$rc" -ne 0 ] || [ -z "$summary" ] || [ -z "$success" ] || [ "${count:-0}" -eq 0 ]; then
         failures+=("$name (rc=$rc, tests=${count:-?})")
         continue
     fi

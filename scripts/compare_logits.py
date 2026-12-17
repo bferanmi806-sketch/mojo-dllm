@@ -96,6 +96,8 @@ def main() -> int:
     toks = json.loads(run([str(base / "build/mojo-dllm"), "tokenize", "--model", model, "--prompt", args.prompt]).strip().splitlines()[-1])
     ids = toks + [MASK] * args.masked
     rows = list(range(len(ids)))
+    if not rows:
+        raise SystemExit("compare_logits: no rows to compare; the prompt and masked canvas are empty")
 
     def logits(root: pathlib.Path, device: str) -> list[array]:
         with tempfile.TemporaryDirectory() as d:
@@ -106,8 +108,6 @@ def main() -> int:
             a.frombytes(f.read_bytes())
         if not a:
             raise SystemExit(f"compare_logits: {root.name} {device} logits file {f} is empty")
-        if not rows:
-            raise SystemExit("compare_logits: no rows to compare; the prompt and masked canvas are empty")
         if len(a) % len(rows):
             raise SystemExit(f"logits file holds {len(a)} floats, not a multiple of {len(rows)} rows")
         vocab = len(a) // len(rows)
